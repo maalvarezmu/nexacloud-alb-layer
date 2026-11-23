@@ -5,6 +5,7 @@
 ![Lambda](https://img.shields.io/badge/Lambda-FF9900?style=flat&logo=awslambda&logoColor=white)
 ![S3](https://img.shields.io/badge/S3-569A31?style=flat&logo=amazons3&logoColor=white)
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat&logo=html5&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat)
 
 Capa del balanceador de carga del proyecto **Migración de la intranet NexaCloud**, del curso Servicios en la Nube (Universidad Nacional de Colombia, sede Medellín, 2026-2). El proyecto completo se desarrolló en equipo de 3 sobre AWS Learner Lab; este repositorio contiene **la parte que yo construí** (balanceador, servidores secundarios y página de error) y la estimación de costos de toda la arquitectura.
 
