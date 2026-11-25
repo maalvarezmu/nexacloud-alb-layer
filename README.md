@@ -36,9 +36,7 @@ Capa del balanceador de carga del proyecto **Migración de la intranet NexaCloud
 | Bucket S3 | Privado (Block Public Access), contiene `error.html` |
 | Lambda | Lee el objeto de S3 y responde en el formato que espera el ALB; usa el rol de ejecución disponible en el Learner Lab |
 
-> El proyecto completo se repartió entre tres laboratorios de AWS Learner Lab (aplicación + RDS + monitoreo, APIs + Lambdas + imágenes, y esta capa). Topología completa:
-
-![Topología](./docs/img/topologia.png)
+> El proyecto completo se repartió entre tres laboratorios de AWS Learner Lab (aplicación + RDS + monitoreo, APIs + Lambdas + imágenes, y esta capa). 
 
 ## Estructura del repositorio
 
