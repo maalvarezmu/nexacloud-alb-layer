@@ -1,121 +1,111 @@
-# NexaCloud — Capa de balanceo de carga en AWS
+# NexaCloud: load balancing layer on AWS
 
 ![AWS](https://img.shields.io/badge/AWS-232F3E?style=flat&logo=amazonaws&logoColor=white)
 ![EC2](https://img.shields.io/badge/EC2-FF9900?style=flat&logo=amazonec2&logoColor=white)
 ![Lambda](https://img.shields.io/badge/Lambda-FF9900?style=flat&logo=awslambda&logoColor=white)
 ![S3](https://img.shields.io/badge/S3-569A31?style=flat&logo=amazons3&logoColor=white)
-![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat&logo=html5&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat)
 
-Capa del balanceador de carga del proyecto **Migración de la intranet NexaCloud**, del curso Servicios en la Nube (Universidad Nacional de Colombia, sede Medellín, 2026-2). El proyecto completo se desarrolló en equipo de 3 sobre AWS Learner Lab; este repositorio contiene **la parte que yo construí** (balanceador, servidores secundarios y página de error) y la estimación de costos de toda la arquitectura. El código fuente de la aplicación web se encuentra en mi [fork del código de la página](https://github.com/maalvarezmu/servicios-nube-proyecto-2026) compartido por el monitor.
+> The traffic distribution layer of an intranet migration to AWS: a public Application Load Balancer in front of two web servers and a serverless error page, with a six-month cost estimate of the whole architecture.
 
-## Qué hace
+## Project context
 
-**Reparto de tráfico ponderado** - Un Application Load Balancer público recibe HTTP en el puerto 80 y reparte cada solicitud entre tres destinos con el mismo peso, de forma aleatoria.
+NexaCloud's intranet had to move to the cloud. A team of three split the work across three AWS Learner Lab accounts: application and database, APIs and images, and **load balancing, which is the part in this repository and the one I built**, together with the cost estimate.
 
-**Dos servidores EC2 independientes** - Cada uno responde con una página diseñada a mano que muestra el ID único de su instancia (`i-...`), para comprobar visualmente qué servidor atendió.
-
-**Página de error estática desde S3** - El tercer destino es una función Lambda que lee `error.html` de un bucket S3 privado y lo devuelve al balanceador.
-
-**Seguridad por capas** - Security groups encadenados (las instancias solo aceptan tráfico del balanceador) y bucket con *Block Public Access* activo.
-
-## Vista previa
-
-![Servidores](./docs/img/pantallazo-1.jpeg)
-![Página de error](./docs/img/pantallazo-2.jpeg)
-
-## Arquitectura
-
-![Arquitectura](./docs/img/diagrama.png)
-
-| Componente | Configuración |
+| At a glance | |
 |---|---|
-| Application Load Balancer | Público, listener HTTP :80, acción *forward* a 3 target groups con peso 1 cada uno |
-| Target group 1 y 2 | Tipo *instance*, una EC2 `t2.micro` cada uno, puerto 80 |
-| Target group 3 | Tipo *Lambda*, función que sirve `error.html` |
-| Bucket S3 | Privado (Block Public Access), contiene `error.html` |
-| Lambda | Lee el objeto de S3 y responde en el formato que espera el ALB; usa el rol de ejecución disponible en el Learner Lab |
+| **Type** | Team project (3), Cloud Services course, Universidad Nacional de Colombia (2026) |
+| **My scope** | Load balancer, secondary servers, error page, cost estimate |
+| **Services** | ALB, EC2, Lambda, S3, IAM role, security groups |
+| **Region** | us-east-1 |
 
-> El proyecto completo se repartió entre tres laboratorios de AWS Learner Lab (aplicación + RDS + monitoreo, APIs + Lambdas + imágenes, y esta capa). 
+The web application source is in my [fork of the course code](https://github.com/maalvarezmu/servicios-nube-proyecto-2026).
 
-## Estructura del repositorio
+## Preview
 
-```
-.
-├── README.md
-├── web/
-│   ├── server-1.sh          # Página del servidor 1
-│   ├── server-2.sh          # Página del servidor 2
-│   └── error.html             # Página de error (se sube a S3)
-├── lambda/
-│   └── error-page.py            # Código de la Lambda que sirve error.html
-└── docs/
-    ├── aws-pricing-calculator.pdf
-    └── img/                   # Diagramas y capturas
-```
+**Each server identifies itself**
 
-## Cómo reproducirlo
+![Page served by an EC2 instance](./docs/img/pantallazo-1.jpeg)
 
-1. **S3:** crea un bucket con *Block Public Access* activo y sube `web/error.html`.
-2. **Lambda:** crea la función con el código de `lambda/error-page.py` y configura como variables de entorno el bucket y la llave del objeto.
-3. **Security groups:**
-   - `SG-ALB`: entrada TCP 80 desde `0.0.0.0/0`.
-   - `SG-EC2-Secundarias`: entrada TCP 80 **solo desde `SG-ALB`**.
-4. **EC2:** lanza dos instancias `t2.micro` con `SG-EC2-Secundarias`, sirviendo `web/server-1.sh` y `web/server-2.sh` en el puerto 80.
-5. **Target groups:** uno por cada EC2 (tipo *instance*) y uno de tipo *Lambda*. Concede al servicio de Elastic Load Balancing permiso para invocar la función.
-6. **ALB:** crea el balanceador público, listener HTTP :80 con acción *forward* a los tres target groups, **peso 1 en cada uno**.
+**Error page served from S3 through Lambda**
 
-## Verificación
+![Static error page](./docs/img/pantallazo-2.jpeg)
 
-Para comprobar qué destino responde, reemplaza `<DNS_DEL_ALB>` por el DNS de tu balanceador y ejecuta:
+**Traffic distribution, verified from the terminal**
 
-```bash
-for i in {1..9}; do curl -s "http://<DNS_DEL_ALB>" | grep -iE "i-[0-9a-f]{17}|Error"; sleep 0.5; done
+![curl loop showing the two instance IDs and the error page](./docs/img/pantallazo-3.jpeg)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U([Client]) -->|HTTP :80| ALB{{Application<br/>Load Balancer}}
+    ALB -->|weight 1| E1[EC2 server 1]
+    ALB -->|weight 1| E2[EC2 server 2]
+    ALB -->|weight 1| L[Lambda]
+    L -->|GetObject| S[(Private S3 bucket<br/>error.html)]
 ```
 
-Cada solicitud muestra el ID de la instancia que respondió o `Error` si respondió la página de error.
+**The whole project, across the three labs**
 
+![Full architecture diagram](./docs/img/diagrama.png)
 
-![Ejemplo de salida por consola](./docs/img/pantallazo-3.jpeg)
-
-## Seguridad
-
-| Recurso | Regla |
+| Component | Configuration |
 |---|---|
-| `SG-ALB` | TCP 80 desde Internet (es el único punto de entrada público de esta capa) |
-| `SG-EC2-Secundarias` | TCP 80 únicamente desde `SG-ALB`; ningún acceso directo desde Internet a la aplicación |
-| Bucket de error | *Block Public Access* activo; solo la Lambda lo lee mediante su rol de ejecución |
+| Application Load Balancer | Public, HTTP :80, forward to 3 target groups, weight 1 each |
+| Target groups 1 and 2 | One `t2.micro` EC2 instance each, port 80 |
+| Target group 3 | Lambda function that returns the error page |
+| S3 bucket | Private, contains `error.html` |
 
-## Costos (estimación a 6 meses)
+## Design decisions
 
-Estimación de **toda la arquitectura del proyecto** (11 servicios, us-east-1, On-Demand) con AWS Pricing Calculator ([exportación](./docs/calculator.pdf)). Los componentes de esta capa son las EC2 secundarias, el ALB, el bucket de error y la Lambda de error.
+- **Mixed target types**: the same listener balances virtual machines and a serverless function.
+- **Self-identifying servers**: each page shows its instance ID and Availability Zone, so the distribution can be checked at a glance.
+- **IMDSv2** to read instance metadata with a session token.
+- **Chained security groups**: the instances accept HTTP only from the load balancer's group.
+- **Private bucket**: Block Public Access stays on; the Lambda reads the page with its execution role.
+- **Honest status code**: the error page is returned with `503`, not `200`.
 
-| Servicio | Configuración | USD/mes | USD/6 meses |
+## Cost analysis
+
+Estimate for the **whole project**, On-Demand, with [AWS Pricing Calculator](./docs/aws-pricing-calculator.pdf).
+
+| Service | Configuration | USD/month | USD/6 months |
 |---|---|---|---|
-| EC2 (app principal) | 1 × t3.micro + 8 GB gp3 | 8.23 | 49.38 |
-| EC2 (secundarias) | 2 × t2.micro + 8 GB gp3 c/u | 18.22 | 109.32 |
+| EC2 (main app) | 1 × t3.micro + 8 GB gp3 | 8.23 | 49.38 |
+| EC2 (secondary) | 2 × t2.micro + 8 GB gp3 each | 18.22 | 109.32 |
 | RDS PostgreSQL | db.t4g.micro, 20 GB gp3, Single-AZ | 13.98 | 83.88 |
 | Application Load Balancer | 1 ALB | 16.46 | 98.76 |
-| API Gateway | ~100 000 peticiones/mes | 0.35 | 2.10 |
-| Lambda | 3 funciones, ~100 000 invocaciones/mes | 0.00 | 0.00 |
-| S3 (imágenes + error) | 2 buckets, 10 GB c/u | 0.46 | 2.76 |
-| CloudWatch + SNS | 1 alarma + 100 correos | 0.10 | 0.60 |
-| IPv4 públicas | 5 (3 EC2 + 2 del ALB) | 18.25 | 109.50 |
+| API Gateway | ~100,000 requests/month | 0.35 | 2.10 |
+| Lambda | 3 functions, ~100,000 invocations/month | 0.00 | 0.00 |
+| S3 | 2 buckets, 10 GB each | 0.46 | 2.76 |
+| CloudWatch + SNS | 1 alarm + 100 emails | 0.10 | 0.60 |
+| Public IPv4 | 5 (3 EC2 + 2 ALB) | 18.25 | 109.50 |
 | **Total** | | **76.05** | **456.30** |
 
-> Nota: la entrega original del curso contaba 3 IPv4 públicas (USD 68.75/mes). Un ALB usa una IPv4 pública por zona de disponibilidad (mínimo 2), así que aquí se recalcula con 5. 
+**Takeaways**
+- Public IPv4 addresses are about 24% of the bill, as much as the two secondary servers.
+- The course submission counted 3 addresses (USD 68.75/month). This table corrects it to 5, since an ALB needs one per Availability Zone (minimum two).
 
-## Construido con
+## Reproduce it
 
-- [Elastic Load Balancing (ALB)](https://aws.amazon.com/elasticloadbalancing/) — Balanceo de carga
-- [Amazon EC2](https://aws.amazon.com/ec2/) — Servidores web
-- [AWS Lambda](https://aws.amazon.com/lambda/) y [Amazon S3](https://aws.amazon.com/s3/) — Página de error
-- HTML/CSS — Páginas de los servidores
+The layer is provisioned manually in the AWS console.
 
-## Contexto y créditos
+1. **S3**: create a bucket with *Block Public Access* and upload `web/error.html`.
+2. **Lambda**: create a function with `lambda/error-page.py` and set `BUCKET_NAME` and `KEY` in the code.
+3. **Security groups**: `SG-ALB` allows TCP 80 from `0.0.0.0/0`; `SG-EC2-Secundarias` allows TCP 80 only from `SG-ALB`.
+4. **EC2**: launch two Amazon Linux `t2.micro` instances, using `web/server-1.sh` and `web/server-2.sh` as user data.
+5. **Target groups**: one per instance and one of type *Lambda*, allowing Elastic Load Balancing to invoke the function.
+6. **ALB**: create it with an HTTP :80 listener forwarding to the three groups.
 
-Proyecto académico en grupo de 3 (Servicios en la Nube, UNAL Medellín). La aplicación web de la intranet y el enunciado los entregó la empresa/curso y **no se incluyen** en este repositorio. Las demás capas (aplicación, base de datos, APIs, monitoreo) las construyeron mis compañeros Efraín Gómez Ramírez y Michael Moreno Valoyes.
+```bash
+for i in {1..9}; do curl -s "http://<ALB_DNS>" | grep -iE "i-[0-9a-f]{17}|Error"; sleep 0.5; done
+```
 
-## Licencia
+## Credits
 
-Los códigos incluidos en este repositorio están bajo la Licencia MIT. Para más información, consulta el archivo [LICENSE](LICENSE).
+The assignment and intranet application were provided by the course and are not included here. The application, database, API and monitoring layers were built by my teammates Efraín Gómez Ramírez and Michael Moreno Valoyes.
+
+## License
+
+Released under the MIT License. See [LICENSE](LICENSE).
