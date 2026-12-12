@@ -4,12 +4,12 @@ dnf install -y httpd
 systemctl start httpd
 systemctl enable httpd
 
-# Extraer ID y Zona de Disponibilidad con IMDSv2
+# Read the instance ID and Availability Zone through IMDSv2
 TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
 INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
 AZ=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/availability-zone)
 
-# Generar el HTML
+# Generate the HTML page
 cat <<EOF > /var/www/html/index.html
 <!DOCTYPE html>
 <html lang="es">
