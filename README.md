@@ -19,7 +19,7 @@ NexaCloud's intranet had to move to the cloud. A team of three split the work ac
 | **Services** | ALB, EC2, Lambda, S3, IAM role, security groups |
 | **Region** | us-east-1 |
 
-The web application source is in my [fork of the course code](https://github.com/maalvarezmu/servicios-nube-proyecto-2026).
+The intranet application itself was provided by the course: [vincent-restrepo/servicios-nube-proyecto-2026](https://github.com/vincent-restrepo/servicios-nube-proyecto-2026).
 
 ## Preview
 
